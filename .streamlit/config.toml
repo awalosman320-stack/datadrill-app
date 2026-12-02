@@ -1,0 +1,9 @@
+[theme]
+primaryColor = "#1f5aa6"
+base = "light"
+
+[server]
+maxUploadSize = 50          # MB
+
+[browser]
+gatherUsageStats = false
