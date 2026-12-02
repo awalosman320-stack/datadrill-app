@@ -1,5 +1,9 @@
 # DataDRILL: kick detection & formation-pressure demo (Streamlit)
 
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://datadrill-app-8j3ajrpyvnqmhjemlhcy2r.streamlit.app/)
+
+**Live app:** https://datadrill-app-8j3ajrpyvnqmhjemlhcy2r.streamlit.app/
+
 Interactive demo of two models trained on the public **DataDRILL** drilling-simulator dataset:
 
 - **Kick detection**: flags an influx of formation fluid from surface signals (flows, pit volume, pressures).
