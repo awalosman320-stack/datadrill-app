@@ -1,0 +1,74 @@
+# Downloads Utah FORGE well 78B-32 Pason drilling data (10 s intervals, CC-BY-4.0,
+# GDR submission 1330) and commits a gzip-compressed copy plus a profile to this branch.
+# Runs only on pushes to the data-pipeline branch; the app on `main` is untouched.
+name: fetch-forge-data
+
+on:
+  push:
+    branches: [data-pipeline]
+    paths: [".github/workflows/fetch-forge.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: data-pipeline
+
+      - name: Find and download the 10-second Pason CSV
+        run: |
+          set -euo pipefail
+          mkdir -p forge && cd forge
+          UA="Mozilla/5.0 (datadrill-app data fetch)"
+          GUESS="https://gdr.openei.org/files/1330/78B-32%2010%20sec%20data%2027200701.csv"
+          if curl -fsSL -A "$UA" --retry 3 -o raw.csv "$GUESS"; then
+            echo "URL=$GUESS" > source.txt
+          else
+            echo "Direct URL failed; scraping the submission page for the link"
+            curl -fsSL -A "$UA" --retry 3 https://gdr.openei.org/submissions/1330 -o page.html
+            URL=$(grep -oE 'https://gdr\.openei\.org/files/1330/[^"<> ]+' page.html \
+                  | grep -iE '10(%20| )sec' | grep -viE 'standard' | grep -iE '\.csv$' | head -1)
+            echo "Found: $URL"; test -n "$URL"
+            curl -fsSL -A "$UA" --retry 3 -o raw.csv "$URL"
+            echo "URL=$URL" > source.txt
+            rm -f page.html
+          fi
+          ls -la raw.csv
+
+      - name: Profile and compress
+        run: |
+          set -euo pipefail
+          cd forge
+          {
+            echo "bytes: $(stat -c %s raw.csv)"
+            echo "lines: $(wc -l < raw.csv)"
+            echo "---- first 6 lines ----"
+            head -n 6 raw.csv | cut -c1-4000
+            echo "---- last 2 lines ----"
+            tail -n 2 raw.csv | cut -c1-4000
+          } > profile.txt
+          cat profile.txt | cut -c1-500
+          gzip -9 -c raw.csv > 78B-32_10s.csv.gz
+          rm raw.csv
+          SIZE=$(stat -c %s 78B-32_10s.csv.gz); echo "gz bytes: $SIZE" | tee -a profile.txt
+          if [ "$SIZE" -gt 94000000 ]; then              # GitHub's per-file limit is 100 MB
+            split -b 90m -d 78B-32_10s.csv.gz 78B-32_10s.csv.gz.part_
+            rm 78B-32_10s.csv.gz
+            echo "split into parts" | tee -a profile.txt
+          fi
+          ls -la
+
+      - name: Commit the data to this branch
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add forge
+          git commit -m "Add Utah FORGE 78B-32 Pason 10 s data (gzip) and profile [skip ci]"
+          git push origin HEAD:data-pipeline
